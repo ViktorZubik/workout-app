@@ -5,6 +5,13 @@ let progressMetric='weight';
 let progressExercise='';
 let progressCache=WorkoutProgress.createMemo();
 let localMuscleOverrides=JSON.parse(localStorage.getItem('wt_muscle_groups_custom')||'{}');
+for(const [oldName,newName] of Object.entries(exerciseNameRenames)){
+  if(Object.prototype.hasOwnProperty.call(localMuscleOverrides,oldName)){
+    if(!Object.prototype.hasOwnProperty.call(localMuscleOverrides,newName))localMuscleOverrides[newName]=localMuscleOverrides[oldName];
+    delete localMuscleOverrides[oldName];
+    localStorage.setItem('wt_muscle_groups_custom',JSON.stringify(localMuscleOverrides));
+  }
+}
 let muscleMap={...WorkoutProgress.DEFAULT_EXERCISE_MUSCLES,...localMuscleOverrides};
 let pendingGroupSync=false;
 const muscleColors={'Грудь':'#df745d','Спина':'#527e9d','Ноги':'#78916b','Плечи':'#b28b4b','Руки':'#927ba8','Кор':'#688b83','Без группы':'#d5d2cc'};

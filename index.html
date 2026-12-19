@@ -438,7 +438,7 @@ body{background:#f1f0ed;color:#191917;letter-spacing:.005em}
   </div>
 </div>
 
-<script src="progress.js?v=progress-fix-5"></script>
+<script src="progress.js?v=exercise-names-1"></script>
 <script src="export-core.js?v=chatgpt-export-1"></script>
 <script>
 // ── DATA ──────────────────────────────────────────────────────────────────────
@@ -446,7 +446,7 @@ const DAYS=[
   {key:"legs",name:"Ноги + плечи",label:"Ноги",color:"#39D353",base:[
     {name:"Жим ногами в тренажёре",muscle:"Ноги / квадрицепс",sets:[[12,20],[12,60],[12,100],[10,140],[10,160]]},
     {name:"Сгибание ног сидя",muscle:"Ноги / заднее бедро",sets:[[12,40],[12,47.5],[12,40]]},
-    {name:"Разгибание ног в тренажёре",muscle:"Ноги / переднее бедро",sets:[[12,35],[12,40],[12,45],[12,50]]},
+    {name:"Разгибания голени",muscle:"Ноги / переднее бедро",sets:[[12,35],[12,40],[12,45],[12,50]]},
     {name:"Жим гантелей сидя",muscle:"Плечи",sets:[[12,9],[12,12],[12,12]]}
   ]},
   {key:"chest",name:"Грудь + трицепс",label:"Грудь",color:"#FF9F43",base:[
@@ -475,8 +475,11 @@ const POOLS={
     {name:"Жим ногами в тренажёре",muscle:"Ноги / квадрицепс"},
     {name:"Сгибание ног сидя",muscle:"Ноги / заднее бедро"},
     {name:"Сгибание ног лёжа",muscle:"Ноги / заднее бедро"},
-    {name:"Разгибание ног в тренажёре",muscle:"Ноги / переднее бедро"},
+    {name:"Разгибания голени",muscle:"Ноги / переднее бедро"},
     {name:"Жим гантелей сидя",muscle:"Плечи"},
+    {name:"Приседание со штангой",muscle:"Ноги / квадрицепс"},
+    {name:"Протяжка",muscle:"Плечи"},
+    {name:"Махи в стороны",muscle:"Плечи"},
     {name:"Приседания в тренажёре Смита",muscle:"Ноги / квадрицепс"}
   ],
   chest:[
@@ -488,7 +491,8 @@ const POOLS={
     {name:"Жим штанги лежа",muscle:"Грудь"},
     {name:"Dip Machine",muscle:"Трицепс"},
     {name:"Разгибание рук с канатом из-за головы",muscle:"Трицепс"},
-    {name:"Разгибание рук на блоке вниз",muscle:"Трицепс"}
+    {name:"Разгибание рук на блоке вниз",muscle:"Трицепс"},
+    {name:"Французский жим",muscle:"Трицепс"}
   ],
   back:[
     {name:"Подтягивания в тренажёре с противовесом",muscle:"Спина / широчайшие",weightMode:"assistance"},
@@ -497,13 +501,14 @@ const POOLS={
     {name:"Тяга штанги в наклоне",muscle:"Спина / широчайшие"},
     {name:"Гиперэкстензия",muscle:"Спина / поясница"},
     {name:"Сгибание рук с EZ-грифом",muscle:"Бицепс / общий вес, гриф 10 кг"},
-    {name:"Сгибание рук на бицепс в тренажёре",muscle:"Бицепс"},
+    {name:"Бицепс на скамье Скотта",muscle:"Бицепс"},
     {name:"Гантели на бицепс стоя",muscle:"Бицепс"},
     {name:"Сгибание рук на бицепс на нижнем блоке",muscle:"Бицепс"},
     {name:"Бицепс в кроссовере",muscle:"Бицепс"}
   ],
   free:[
-    {name:"Скручивания на скамье с отрицательным наклоном",muscle:"Пресс"}
+    {name:"Скручивания на скамье с отрицательным наклоном",muscle:"Пресс"},
+    {name:"Пресс скручивания",muscle:"Пресс"}
   ],
   cardio:[
     {name:"Эллипс",muscle:"Кардио",weightMode:"cardio"},
@@ -514,12 +519,34 @@ const POOLS={
 const APPS_SCRIPT_CODE=`function output(data) {
   return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
 }
+function migrateExerciseNames(ss) {
+  var names={"Разгибание ног в тренажёре": "Разгибания голени", "Сгибание рук на бицепс в тренажёре": "Бицепс на скамье Скотта"}, changed=0, backups=[];
+  ss.getSheets().forEach(function(sheet) {
+    if(sheet.getName().indexOf('_backup_exercise_names_')===0 || sheet.getLastRow()<2) return;
+    var values=sheet.getDataRange().getDisplayValues();
+    var headers=values[0].map(function(x){return String(x).trim().toLowerCase();});
+    var col=findHeader(headers,['упражнение']);
+    if(col<0) return;
+    var edits=[];
+    for(var r=1;r<values.length;r++){
+      var old=String(values[r][col]||'').trim();
+      if(Object.prototype.hasOwnProperty.call(names,old)) edits.push([r+1,names[old]]);
+    }
+    if(!edits.length) return;
+    var backup=sheet.copyTo(ss);
+    backup.setName('_backup_exercise_names_'+Date.now()+'_'+sheet.getSheetId());
+    backups.push(backup.getName());
+    edits.forEach(function(edit){sheet.getRange(edit[0],col+1).setValue(edit[1]);changed++;});
+  });
+  return {ok:true,changed:changed,backups:backups};
+}
 function doGet(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sessions = {};
     var sheets = ss.getSheets();
     sheets.forEach(function(sheet) {
+      if(sheet.getName().indexOf('_backup_exercise_names_')===0) return;
       if (sheet.getLastRow() < 2) return;
       var values = sheet.getDataRange().getValues();
       var shown = sheet.getDataRange().getDisplayValues();
@@ -538,7 +565,7 @@ function doGet(e) {
       }
     });
     var muscleGroups=readMuscleGroups(ss);
-    return output({ok:true, sessions:sessions, muscleGroups:muscleGroups});
+    return output({ok:true, sessions:sessions, muscleGroups:muscleGroups, nameMigrationVersion:1});
   } catch(err) { return output({ok:false, error:String(err)}); }
 }
 function readMuscleGroups(ss) {
@@ -660,9 +687,11 @@ function doPost(e) {
   try {
     var ss=SpreadsheetApp.getActiveSpreadsheet(), data=JSON.parse(e.postData.contents), action=data.action;
     if (action==='ping') return output({ok:true});
+    if (action==='migrateExerciseNames') return output(migrateExerciseNames(ss));
     if(action==='saveGroups'){saveMuscleGroups(ss,data.groups||{});return output({ok:true});}
     var journal=null, appSheet=null;
     ss.getSheets().forEach(function(sheet) {
+      if(sheet.getName().indexOf('_backup_exercise_names_')===0) return;
       if (sheet.getLastRow()<1) return;
       var h=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(function(x){return String(x).trim().toLowerCase();});
       if (findHeader(h,['дата'])>=0 && findHeader(h,['группа мышц'])>=0 && findHeader(h,['упражнение'])>=0 && findHeader(h,['повторы'])>=0 && findHeader(h,['вес (кг)','вес'])>=0) journal=sheet;
@@ -752,6 +781,21 @@ let sheetsHistoryLoadedAt=0;
 let sheetsHistorySignature='';
 let state=JSON.parse(localStorage.getItem('wt_v4')||'null')||{activeDay:0,sessions:{},current:{}};
 let settings=JSON.parse(localStorage.getItem('wt_settings')||'null')||{scriptUrl:''};
+const exerciseNameRenames={"Разгибание ног в тренажёре": "Разгибания голени", "Сгибание рук на бицепс в тренажёре": "Бицепс на скамье Скотта"};
+function renameLocalExercises() {
+  let changed=false;
+  for(const collection of [state.sessions,state.current]) for(const session of Object.values(collection||{})) {
+    for(const ex of session.exercises||[]) if(Object.prototype.hasOwnProperty.call(exerciseNameRenames,ex.name)) {
+      ex.name=exerciseNameRenames[ex.name];changed=true;
+    }
+  }
+  if(changed) {
+    if(!localStorage.getItem('wt_before_exercise_names_v1')) localStorage.setItem('wt_before_exercise_names_v1',localStorage.getItem('wt_v4')||'{}');
+    localStorage.setItem('wt_v4',JSON.stringify(state));
+  }
+}
+renameLocalExercises();
+
 if(!localStorage.getItem('wt_exercise_cleanup_v1')){
   const allowedExercises=new Set(Object.values(POOLS).flat().map(ex=>ex.name));
   const aliases={Pectoral:'Горизонтальное приведение плеча в тренажёре'};
@@ -811,7 +855,13 @@ async function loadFromSheets(manual=false){
   const timeout=setTimeout(()=>controller.abort(),10000);
   try {
     const r=await fetch(settings.scriptUrl+'?t='+Date.now(),{signal:controller.signal});
-    const j=await r.json();
+    let j=await r.json();
+    if(j.ok&&j.nameMigrationVersion===1){
+      const migration=await fetch(settings.scriptUrl,{method:'POST',body:JSON.stringify({action:'migrateExerciseNames'}),signal:controller.signal});
+      const result=await migration.json();
+      if(!result.ok) throw new Error('Не удалось переименовать упражнения в Sheets');
+      if(result.changed){const refreshed=await fetch(settings.scriptUrl+'?t='+Date.now(),{signal:controller.signal});j=await refreshed.json();}
+    }
     if(j.ok&&j.sessions){
       // Sheets is source of truth for synced sessions; an unconfirmed local edit must survive a failed sync.
       const cur=state.current||{}, local=state.sessions||{};
@@ -824,6 +874,7 @@ async function loadFromSheets(manual=false){
         merged[key]=session;
       });
       state.sessions=merged;
+      renameLocalExercises();
       if(j.muscleGroups){muscleMap={...WorkoutProgress.DEFAULT_EXERCISE_MUSCLES,...j.muscleGroups,...localMuscleOverrides};const missingDefaults=Object.keys(WorkoutProgress.DEFAULT_EXERCISE_MUSCLES).some(n=>!j.muscleGroups[n]);const changedLocally=Object.entries(localMuscleOverrides).some(([n,g])=>(j.muscleGroups[n]||'')!==g);if(missingDefaults||changedLocally||pendingGroupSync){pendingGroupSync=true;saveMuscleGroups();}}
       state.current=cur;
       save();
@@ -1473,6 +1524,6 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch
 renderTabs();renderExercises();
 if(settings.scriptUrl){loadFromSheets();}else{hideLoader();}
 </script>
-<script src="progress-ui.js?v=progress-fix-5" onerror="document.getElementById('progressRoot').textContent='Не удалось загрузить модуль аналитики. Обновите страницу.'"></script>
+<script src="progress-ui.js?v=exercise-names-1" onerror="document.getElementById('progressRoot').textContent='Не удалось загрузить модуль аналитики. Обновите страницу.'"></script>
 </body>
 </html>
