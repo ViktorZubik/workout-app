@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Тренировки">
 <link rel="apple-touch-icon" href="icon-192.svg">
+<link rel="stylesheet" href="training-plan.css?v=1">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -336,6 +337,16 @@ body{background:#f1f0ed;color:#191917;letter-spacing:.005em}
 </div>
 </div>
 
+<!-- TRAINING PLAN -->
+<div id="planScreen" class="screen">
+<div class="app">
+  <div class="page-header">
+    <div><div class="page-title">План тренировок</div><p class="tp-subtitle">Мужчины · Всё тело · Hard</p></div>
+  </div>
+  <div id="trainingPlanRoot"></div>
+</div>
+</div>
+
 <!-- HISTORY -->
 <div id="historyScreen" class="screen">
 <div class="app">
@@ -401,6 +412,9 @@ body{background:#f1f0ed;color:#191917;letter-spacing:.005em}
 <div class="bottom-nav">
   <button class="nav-item active" id="nav-workout" onclick="showScreen('workout')">
     <span class="nav-icon">🏋️</span>Тренировка
+  </button>
+  <button class="nav-item" id="nav-plan" onclick="showScreen('plan')">
+    <span class="nav-icon">🗓️</span>План
   </button>
   <button class="nav-item" id="nav-history" onclick="showScreen('history')">
     <span class="nav-icon">📋</span>История
@@ -1524,6 +1538,8 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch
 renderTabs();renderExercises();
 if(settings.scriptUrl){loadFromSheets();}else{hideLoader();}
 </script>
+<script src="training-plan-data.js?v=1"></script>
+<script src="training-plan-ui.js?v=1"></script>
 <script src="progress-ui.js?v=exercise-names-1" onerror="document.getElementById('progressRoot').textContent='Не удалось загрузить модуль аналитики. Обновите страницу.'"></script>
 </body>
 </html>

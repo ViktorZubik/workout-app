@@ -1,0 +1,33 @@
+/* Styles are scoped to the plan screen so other screens can evolve independently. */
+#planScreen { min-height:100vh; background:#f1f0ed; color:#191917; }
+#planScreen .app { padding-top:22px; }
+#planScreen .page-title { color:#191917; }
+#planScreen .tp-subtitle { margin-top:5px; color:#77736d; font-size:14px; }
+#planScreen .tp-controls, #planScreen .tp-card {
+  background:#fff; border:1px solid #e4e1dc; border-radius:17px;
+  box-shadow:0 3px 12px rgba(30,25,20,.035);
+}
+#planScreen .tp-controls { padding:16px; }
+#planScreen .tp-label { margin:15px 0 8px; color:#77736d; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+#planScreen .tp-label:first-child { margin-top:0; }
+#planScreen .tp-options { display:flex; flex-wrap:wrap; gap:7px; }
+#planScreen .tp-option {
+  min-height:38px; padding:8px 12px; border:1px solid #dedbd5; border-radius:999px;
+  color:#55514c; background:#f8f7f5; font-size:13px; font-weight:650; cursor:pointer;
+}
+#planScreen .tp-option.active { background:#191917; color:#fff; border-color:#191917; }
+#planScreen .tp-option:focus-visible, #planScreen a:focus-visible, #planScreen summary:focus-visible { outline:2px solid #e46f5b; outline-offset:3px; }
+#planScreen .tp-note { margin:14px 0; padding:12px 14px; border-radius:12px; background:#e9e6e0; color:#514d47; font-size:14px; line-height:1.45; }
+#planScreen .tp-day-head { display:flex; justify-content:space-between; align-items:baseline; margin:22px 0 11px; }
+#planScreen .tp-day-head h2 { font-size:20px; letter-spacing:-.03em; }
+#planScreen .tp-day-head span { font-size:12px; color:#77736d; }
+#planScreen .tp-card { padding:17px; margin-bottom:11px; }
+#planScreen .tp-tag { display:inline-block; padding:4px 8px; border-radius:7px; background:#f0ede8; color:#655f57; font-size:11px; font-weight:700; }
+#planScreen .tp-card h3 { margin:9px 0 5px; font-size:18px; line-height:1.25; letter-spacing:-.025em; }
+#planScreen .tp-dose { font-size:18px; font-weight:750; color:#b95140; }
+#planScreen .tp-dose span { font-size:12px; color:#77736d; font-weight:500; }
+#planScreen .tp-description { margin:9px 0 12px; color:#55514c; font-size:14px; line-height:1.5; }
+#planScreen .tp-video { display:inline-flex; align-items:center; min-height:38px; padding:8px 12px; border-radius:9px; background:#f8e9e5; color:#963f31; font-size:13px; font-weight:700; text-decoration:none; }
+#planScreen .tp-alternatives { margin-top:12px; padding-top:9px; border-top:1px solid #e8e5e0; color:#55514c; font-size:14px; }
+#planScreen .tp-alternatives summary { cursor:pointer; padding:6px 0; font-weight:650; }
+#planScreen .tp-alternatives ul { padding:4px 0 3px 21px; line-height:1.6; }
