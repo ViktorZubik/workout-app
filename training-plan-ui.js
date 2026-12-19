@@ -15,7 +15,7 @@
       <div class="tp-dose">${esc(prescription)} <span>подходы × повторы</span></div>
       <p class="tp-description">${esc(ex.description)}</p>
       ${ex.video ? `<a class="tp-video" href="${esc(ex.video)}" target="_blank" rel="noopener noreferrer">▶ Видео упражнения</a>` : ''}
-      ${alternatives.length ? `<details class="tp-alternatives"><summary>Альтернативы · ${alternatives.length}</summary><ul>${alternatives.map(name=>`<li>${esc(name)}</li>`).join('')}</ul></details>` : ''}
+      ${alternatives.length ? `<details class="tp-alternatives"><summary>Альтернативы · ${alternatives.length}</summary><ul>${alternatives.map(name=>`<li><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(name+' техника выполнения')}" target="_blank" rel="noopener noreferrer">${esc(name)} ↗</a></li>`).join('')}</ul><small>Поиск техники на YouTube</small></details>` : ''}
     </article>`;
   }
   function render() {

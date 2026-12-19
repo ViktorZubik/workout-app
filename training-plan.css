@@ -31,3 +31,5 @@
 #planScreen .tp-alternatives { margin-top:12px; padding-top:9px; border-top:1px solid #e8e5e0; color:#55514c; font-size:14px; }
 #planScreen .tp-alternatives summary { cursor:pointer; padding:6px 0; font-weight:650; }
 #planScreen .tp-alternatives ul { padding:4px 0 3px 21px; line-height:1.6; }
+#planScreen .tp-alternatives a { color:#963f31; text-decoration:underline; text-underline-offset:2px; }
+#planScreen .tp-alternatives small { color:#77736d; }
