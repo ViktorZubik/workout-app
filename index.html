@@ -399,6 +399,8 @@ body{background:#f1f0ed;color:#191917;letter-spacing:.005em}
   </div>
   <div class="settings-card">
     <div class="settings-title">Данные</div>
+    <button class="settings-btn btn-blue" style="margin-bottom:8px" onclick="document.getElementById('attendanceFile').click()">Импорт дат посещений</button>
+    <input id="attendanceFile" type="file" accept=".json,application/json" hidden onchange="importAttendance(event)">
     <button class="settings-btn btn-blue" onclick="exportJSON()" style="margin-bottom:8px">⬇️ Скачать резервную копию</button>
     <input id="backupFile" type="file" accept="application/json,.json" hidden onchange="importJSON(event)">
     <button class="settings-btn btn-green" onclick="document.getElementById('backupFile').click()">⬆️ Восстановить из файла</button>
@@ -578,8 +580,16 @@ function doGet(e) {
         readAppRows(sheet, values, ss, sessions);
       }
     });
+    var attendance=ss.getSheetByName('Посещения');
+    if(attendance&&attendance.getLastRow()>1){
+      var visits=attendance.getRange(2,1,attendance.getLastRow()-1,1).getValues();
+      visits.forEach(function(row){
+        var date=toDateKey(row[0],ss),key='attendance-'+date;
+        if(date)sessions[key]={id:key,date:date,dayIdx:5,dayName:'Посещение без упражнений',dayKey:'attendance',dayColor:'#77736d',totalSets:0,totalVol:0,synced:true,exercises:[]};
+      });
+    }
     var muscleGroups=readMuscleGroups(ss);
-    return output({ok:true, sessions:sessions, muscleGroups:muscleGroups, nameMigrationVersion:1});
+    return output({ok:true, sessions:sessions, muscleGroups:muscleGroups, nameMigrationVersion:1, attendanceVersion:1});
   } catch(err) { return output({ok:false, error:String(err)}); }
 }
 function readMuscleGroups(ss) {
@@ -702,6 +712,21 @@ function doPost(e) {
     var ss=SpreadsheetApp.getActiveSpreadsheet(), data=JSON.parse(e.postData.contents), action=data.action;
     if (action==='ping') return output({ok:true});
     if (action==='migrateExerciseNames') return output(migrateExerciseNames(ss));
+    if(action==='saveAttendance'||(action==='save'&&data.session&&data.session.dayKey==='attendance')){
+      var dates=action==='saveAttendance'?data.dates:[data.session.date];
+      if(!Array.isArray(dates)||!dates.every(function(d){return typeof d==='string'&&d.length===10&&d.split('-').map(function(x){return x.length;}).join(',')==='4,2,2'&&Number.isFinite(Date.parse(d));}))return output({ok:false,error:'invalid date'});
+      var visits=ss.getSheetByName('Посещения')||ss.insertSheet('Посещения');
+      if(!visits.getLastRow()){visits.appendRow(['Дата']);visits.setFrozenRows(1);}
+      var rows=visits.getDataRange().getValues(),existing={};
+      for(var i=1;i<rows.length;i++)existing[toDateKey(rows[i][0],ss)]=true;
+      dates.forEach(function(date){if(!existing[date]){visits.appendRow([date]);existing[date]=true;}});
+      return output({ok:true});
+    }
+    if(action==='delete'&&String(data.id||'').indexOf('attendance-')===0){
+      var visits=ss.getSheetByName('Посещения'),date=String(data.id).slice(11);
+      if(visits){var rows=visits.getDataRange().getValues();for(var i=rows.length-1;i>=1;i--)if(toDateKey(rows[i][0],ss)===date)visits.deleteRow(i+1);}
+      return output({ok:true});
+    }
     if(action==='saveGroups'){saveMuscleGroups(ss,data.groups||{});return output({ok:true});}
     var journal=null, appSheet=null;
     ss.getSheets().forEach(function(sheet) {
@@ -792,6 +817,7 @@ function dayInfoFromIndex(i) {
 // ── STATE ─────────────────────────────────────────────────────────────────────
 let progressRevision=0;
 let sheetsHistoryLoadedAt=0;
+let attendanceVersion=0;
 let sheetsHistorySignature='';
 let state=JSON.parse(localStorage.getItem('wt_v4')||'null')||{activeDay:0,sessions:{},current:{}};
 let settings=JSON.parse(localStorage.getItem('wt_settings')||'null')||{scriptUrl:''};
@@ -877,6 +903,7 @@ async function loadFromSheets(manual=false){
       if(result.changed){const refreshed=await fetch(settings.scriptUrl+'?t='+Date.now(),{signal:controller.signal});j=await refreshed.json();}
     }
     if(j.ok&&j.sessions){
+      attendanceVersion=j.attendanceVersion||0;
       // Sheets is source of truth for synced sessions; an unconfirmed local edit must survive a failed sync.
       const cur=state.current||{}, local=state.sessions||{};
       const slotOf=session=>{const d=String(session.date||'');const iso=d.match(/^\\d{4}-(\\d{2})-(\\d{2})$/);const short=d.match(/^(\\d{2})\\.(\\d{2})$/);const md=iso?iso[1]+'-'+iso[2]:short?short[2]+'-'+short[1]:d;return md+'-'+session.dayIdx;};
@@ -895,6 +922,7 @@ async function loadFromSheets(manual=false){
       sheetsHistoryLoadedAt=Date.now();
       sheetsHistorySignature=JSON.stringify(state.sessions||{});
       setSyncUI('ok','Синхронизировано');
+      if(attendanceVersion===1)await syncAttendance();
       if(manual) showToast('Данные загружены из Sheets ✓');
     } else {
       setSyncUI('err','Ошибка');
@@ -1057,6 +1085,7 @@ async function finishWorkout(){
 // ── SYNC ──────────────────────────────────────────────────────────────────────
 async function syncSession(key){
   if(!settings.scriptUrl)return;
+  if(state.sessions[key]?.dayKey==='attendance'&&attendanceVersion!==1){setSyncUI('err','Обнови Apps Script');return;}
   setSyncUI('loading','Синхронизация...');
   try{
     const r=await fetch(settings.scriptUrl,{method:'POST',body:JSON.stringify({action:'save',session:state.sessions[key]})});
@@ -1489,6 +1518,40 @@ async function exportForChatGPT(){
   }finally{
     button.disabled=false;button.textContent='📄 Экспорт для ChatGPT';
   }
+}
+async function syncAttendance(){
+  if(!settings.scriptUrl||attendanceVersion!==1)return false;
+  const pending=Object.entries(state.sessions||{}).filter(([,s])=>s.dayKey==='attendance'&&!s.synced);
+  if(!pending.length)return true;
+  const actualDates=new Set(Object.values(state.sessions).filter(s=>s.dayKey!=='attendance').map(s=>WorkoutProgress.isoDate(s.date,2026)));
+  const visits=pending.filter(([,s])=>!actualDates.has(s.date));
+  try{
+    const r=await fetch(settings.scriptUrl,{method:'POST',body:JSON.stringify({action:'saveAttendance',dates:visits.map(([,s])=>s.date)})});
+    const j=await r.json();if(!j.ok)throw new Error('sync');
+    pending.forEach(([key,s])=>{if(actualDates.has(s.date))delete state.sessions[key];else s.synced=true;});
+    save();sheetsHistorySignature=JSON.stringify(state.sessions||{});
+    return true;
+  }catch(e){setSyncUI('err','Посещения пока не синхронизированы');return false;}
+}
+async function importAttendance(event){
+  const file=event.target.files?.[0];if(!file)return;
+  try{
+    const data=JSON.parse(await file.text());
+    if(data.type!=='workout-attendance'||!Array.isArray(data.dates)||!data.dates.every(d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d))throw new Error('format');
+    if(settings.scriptUrl&&(!sheetsHistoryLoadedAt||attendanceVersion!==1)){showToast('Обнови Apps Script и загрузи историю Sheets');return;}
+    const known=new Set(Object.values(state.sessions||{}).map(s=>WorkoutProgress.isoDate(s.date,2026)));
+    const dates=[...new Set(data.dates)].filter(d=>!known.has(d));
+    if(!dates.length){showToast('Все даты уже есть в истории');return;}
+    if(!confirm('Добавить посещения без упражнений · '+dates.length+'?'))return;
+    dates.forEach(date=>{
+      const key='attendance-'+date;
+      state.sessions[key]={id:key,date,dayIdx:5,dayName:'Посещение без упражнений',dayKey:'attendance',dayColor:'#77736d',totalSets:0,totalVol:0,synced:false,exercises:[]};
+    });
+    save();renderHistory();
+    const synced=settings.scriptUrl?await syncAttendance():false;
+    showToast(synced?'Посещения добавлены в Sheets ✓':'Посещения сохранены на устройстве');
+  }catch(e){showToast('Не удалось прочитать файл посещений');}
+  finally{event.target.value='';}
 }
 async function importJSON(event){
   const file=event.target.files?.[0]; if(!file)return;
