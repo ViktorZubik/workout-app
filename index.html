@@ -1123,9 +1123,17 @@ function renderHistoryCalendar(sessions){
   });
   const today=new Date();today.setHours(0,0,0,0);
   const start=new Date(today);start.setDate(start.getDate()-((start.getDay()+6)%7)-25*7);
+  for(const date of dates.keys()){
+    const candidate=new Date(date+'T12:00:00');
+    candidate.setHours(0,0,0,0);
+    candidate.setDate(candidate.getDate()-((candidate.getDay()+6)%7));
+    if(candidate<start)start.setTime(candidate.getTime());
+  }
+  const currentWeek=new Date(today);currentWeek.setDate(currentWeek.getDate()-((currentWeek.getDay()+6)%7));
+  const weekCount=Math.round((currentWeek-start)/86400000/7)+1;
   const monthNames=['янв.','февр.','мар.','апр.','май','июнь','июль','авг.','сент.','окт.','нояб.','дек.'];
   const weeks=[];
-  for(let week=0;week<26;week++){
+  for(let week=0;week<weekCount;week++){
     const weekStart=new Date(start);weekStart.setDate(start.getDate()+week*7);
     const monthLabel=(week===0||weekStart.getMonth()!==new Date(start.getFullYear(),start.getMonth(),start.getDate()+(week-1)*7).getMonth())?monthNames[weekStart.getMonth()] : '';
     const cells=[];
@@ -1215,6 +1223,8 @@ function renderHistory(){
       <button class="history-view-btn${activeHistory==='cards'?' active':''}" aria-pressed="${activeHistory==='cards'}" onclick="switchHistoryView('cards')">Карточки</button>
     </div>
     <div id="historyListing">${activeHistory==='groups'?renderHistoryGrouped(sessions):renderHistoryCards(sessions)}</div>`;
+  const calendarScroll=document.querySelector('#histContent .activity-scroll');
+  if(calendarScroll)calendarScroll.scrollLeft=calendarScroll.scrollWidth;
   document.querySelectorAll('#historyListing [data-action]').forEach(button=>button.addEventListener('click',async()=>{
     const key=button.closest('[data-session-key]')?.dataset.sessionKey;
     if(!key)return;
@@ -1538,7 +1548,7 @@ async function importAttendance(event){
   try{
     const data=JSON.parse(await file.text());
     if(data.type!=='workout-attendance'||!Array.isArray(data.dates)||!data.dates.every(d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d))throw new Error('format');
-    if(settings.scriptUrl&&(!sheetsHistoryLoadedAt||attendanceVersion!==1)){showToast('Обнови Apps Script и загрузи историю Sheets');return;}
+    if(settings.scriptUrl&&!sheetsHistoryLoadedAt){showToast('Сначала загрузи историю Sheets');return;}
     const known=new Set(Object.values(state.sessions||{}).map(s=>WorkoutProgress.isoDate(s.date,2026)));
     const dates=[...new Set(data.dates)].filter(d=>!known.has(d));
     if(!dates.length){showToast('Все даты уже есть в истории');return;}
